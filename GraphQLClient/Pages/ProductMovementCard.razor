@@ -1,0 +1,227 @@
+@page "/ProductMovementCard"
+@using GraphQLClient.DataAccess
+@using GraphQLClient.DataAccess.Model
+@using BlazorBootstrap
+@using System.Globalization
+
+<PageTitle>Движение и отчёты</PageTitle>
+
+<h2>Карточка движения товара (поступление/выдача)</h2>
+
+<div class="row g-3 align-items-end mb-3">
+    <div class="col-md-6">
+        <label class="form-label">Товар</label>
+        <InputSelect class="form-control" @bind-Value="selectedProductId">
+            <option value="0">-- выберите --</option>
+            @foreach (var p in Products)
+            {
+                <option value="@p.ProductId">@p.Name</option>
+            }
+        </InputSelect>
+    </div>
+    <div class="col-md-6">
+        <button class="btn btn-primary" @onclick="LoadCardAsync" disabled="@(selectedProductId == 0)">Показать</button>
+    </div>
+</div>
+
+<Grid TItem="MovementCardLine" Data="CardLines" Class="table table-hover"
+      AllowPaging="true" PageSize="10" AllowSorting="true" Responsive="true">
+    <GridColumns>
+        <GridColumn TItem="MovementCardLine" HeaderText="Дата" SortKeySelector="x => x.MovementDate">@context.MovementDate</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Тип" SortKeySelector="x => x.Type">@context.Type</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Кол-во" SortKeySelector="x => x.Quantity">@context.Quantity</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Цена" SortKeySelector="x => x.UnitPrice">@context.UnitPrice</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Сумма" SortKeySelector="x => x.Total">@context.Total</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Поставщик" SortKeySelector="x => x.SupplierName">@context.SupplierName</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Получатель" SortKeySelector="x => x.RecipientName">@context.RecipientName</GridColumn>
+        <GridColumn TItem="MovementCardLine" HeaderText="Кладовщик" SortKeySelector="x => x.StorekeeperName">@context.StorekeeperName</GridColumn>
+    </GridColumns>
+</Grid>
+
+<hr />
+
+<h2>Сумма товара, который отпущен кладовщиками</h2>
+
+<Grid TItem="StorekeeperTotalLine" Data="StorekeeperLines" Class="table table-hover"
+      AllowPaging="true" PageSize="10" AllowSorting="true" Responsive="true">
+    <GridColumns>
+        <GridColumn TItem="StorekeeperTotalLine" HeaderText="Кладовщик" SortKeySelector="x => x.StorekeeperName">@context.StorekeeperName</GridColumn>
+        <GridColumn TItem="StorekeeperTotalLine" HeaderText="Кол-во" SortKeySelector="x => x.TotalQuantity">@context.TotalQuantity</GridColumn>
+        <GridColumn TItem="StorekeeperTotalLine" HeaderText="Сумма" SortKeySelector="x => x.TotalSum">@context.TotalSum</GridColumn>
+    </GridColumns>
+</Grid>
+
+<hr />
+
+<h2>Товары, поставленные заданным поставщиком</h2>
+
+<div class="row g-3 align-items-end mb-3">
+    <div class="col-md-6">
+        <label class="form-label">Поставщик</label>
+        <InputText class="form-control" @bind-Value="supplierName" />
+    </div>
+    <div class="col-md-6">
+        <button class="btn btn-primary" @onclick="LoadSupplierAsync" disabled="@(string.IsNullOrWhiteSpace(supplierName))">Показать</button>
+    </div>
+</div>
+
+<Grid TItem="SupplierGoodsLine" Data="SupplierLines" Class="table table-hover"
+      AllowPaging="true" PageSize="10" AllowSorting="true" Responsive="true">
+    <GridColumns>
+        <GridColumn TItem="SupplierGoodsLine" HeaderText="Поставщик" SortKeySelector="x => x.SupplierName">@context.SupplierName</GridColumn>
+        <GridColumn TItem="SupplierGoodsLine" HeaderText="ID" SortKeySelector="x => x.ProductId">@context.ProductId</GridColumn>
+        <GridColumn TItem="SupplierGoodsLine" HeaderText="Товар" SortKeySelector="x => x.ProductName">@context.ProductName</GridColumn>
+        <GridColumn TItem="SupplierGoodsLine" HeaderText="Кол-во" SortKeySelector="x => x.Quantity">@context.Quantity</GridColumn>
+        <GridColumn TItem="SupplierGoodsLine" HeaderText="Сумма" SortKeySelector="x => x.TotalSum">@context.TotalSum</GridColumn>
+    </GridColumns>
+</Grid>
+
+<hr />
+
+<h2>Товары, отпущенные на заданную дату</h2>
+
+<div class="row g-3 align-items-end mb-3">
+    <div class="col-md-6">
+        <label class="form-label">Дата</label>
+        <InputDate class="form-control" @bind-Value="selectedDate" />
+    </div>
+    <div class="col-md-6">
+        <button class="btn btn-primary" @onclick="LoadIssuedOnDateAsync">Показать</button>
+    </div>
+</div>
+
+<Grid TItem="IssuedGoodsLine" Data="IssuedOnDateLines" Class="table table-hover"
+      AllowPaging="true" PageSize="10" AllowSorting="true" Responsive="true">
+    <GridColumns>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="ID" SortKeySelector="x => x.ProductId">@context.ProductId</GridColumn>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="Товар" SortKeySelector="x => x.ProductName">@context.ProductName</GridColumn>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="Кол-во" SortKeySelector="x => x.Quantity">@context.Quantity</GridColumn>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="Сумма" SortKeySelector="x => x.TotalSum">@context.TotalSum</GridColumn>
+    </GridColumns>
+</Grid>
+
+<hr />
+
+<h2>Товары, отпущенные за период</h2>
+
+<div class="row g-3 align-items-end mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Дата от</label>
+        <InputDate class="form-control" @bind-Value="dateFrom" />
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Дата до</label>
+        <InputDate class="form-control" @bind-Value="dateTo" />
+    </div>
+    <div class="col-md-4">
+        <button class="btn btn-primary" @onclick="LoadIssuedInPeriodAsync">Показать</button>
+    </div>
+</div>
+
+<Grid TItem="IssuedGoodsLine" Data="IssuedInPeriodLines" Class="table table-hover"
+      AllowPaging="true" PageSize="10" AllowSorting="true" Responsive="true">
+    <GridColumns>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="ID" SortKeySelector="x => x.ProductId">@context.ProductId</GridColumn>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="Товар" SortKeySelector="x => x.ProductName">@context.ProductName</GridColumn>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="Кол-во" SortKeySelector="x => x.Quantity">@context.Quantity</GridColumn>
+        <GridColumn TItem="IssuedGoodsLine" HeaderText="Сумма" SortKeySelector="x => x.TotalSum">@context.TotalSum</GridColumn>
+    </GridColumns>
+</Grid>
+
+@code {
+    private int selectedProductId = 0;
+    private List<Product> Products = new();
+    private List<MovementCardLine> CardLines = new();
+
+    private List<StorekeeperTotalLine> StorekeeperLines = new();
+
+    private string supplierName = "";
+    private List<SupplierGoodsLine> SupplierLines = new();
+
+    private DateTime selectedDate = DateTime.Today;
+    private List<IssuedGoodsLine> IssuedOnDateLines = new();
+
+    private DateTime dateFrom = DateTime.Today.AddDays(-7);
+    private DateTime dateTo = DateTime.Today;
+    private List<IssuedGoodsLine> IssuedInPeriodLines = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Products for dropdown
+        try
+        {
+            string prodQuery = "query { allProductOnly { productId name unitPrice minStock } }";
+            Products = await Query.ExceuteQueryReturnListAsyn<Product>(prodQuery, "allProductOnly");
+        }
+        catch
+        {
+            Products = new List<Product>();
+        }
+
+        // Storekeeper totals (always available)
+        try
+        {
+            string skQuery = "query { storekeeperTotals { storekeeperName totalQuantity totalSum } }";
+            StorekeeperLines = await Query.ExceuteQueryReturnListAsyn<StorekeeperTotalLine>(skQuery, "storekeeperTotals");
+        }
+        catch
+        {
+            StorekeeperLines = new List<StorekeeperTotalLine>();
+        }
+    }
+
+    private async Task LoadCardAsync()
+    {
+        try
+        {
+            string query = $"query {{ productMovementCard(productId:{selectedProductId}) {{ movementDate type quantity unitPrice total supplierName recipientName storekeeperName }} }}";
+            CardLines = await Query.ExceuteQueryReturnListAsyn<MovementCardLine>(query, "productMovementCard");
+        }
+        catch
+        {
+            CardLines = new List<MovementCardLine>();
+        }
+    }
+
+    private async Task LoadSupplierAsync()
+    {
+        try
+        {
+            string query = $"query {{ supplierGoods(supplierName:\"{supplierName}\") {{ supplierName productId productName quantity totalSum }} }}";
+            SupplierLines = await Query.ExceuteQueryReturnListAsyn<SupplierGoodsLine>(query, "supplierGoods");
+        }
+        catch
+        {
+            SupplierLines = new List<SupplierGoodsLine>();
+        }
+    }
+
+    private async Task LoadIssuedOnDateAsync()
+    {
+        try
+        {
+            var date = selectedDate.Date.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+            string query = $"query {{ issuedOnDate(date:\"{date}\") {{ productId productName quantity totalSum }} }}";
+            IssuedOnDateLines = await Query.ExceuteQueryReturnListAsyn<IssuedGoodsLine>(query, "issuedOnDate");
+        }
+        catch
+        {
+            IssuedOnDateLines = new List<IssuedGoodsLine>();
+        }
+    }
+
+    private async Task LoadIssuedInPeriodAsync()
+    {
+        try
+        {
+            var from = dateFrom.Date.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+            var to = dateTo.Date.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+            string query = $"query {{ issuedInPeriod(dateFrom:\"{from}\", dateTo:\"{to}\") {{ productId productName quantity totalSum }} }}";
+            IssuedInPeriodLines = await Query.ExceuteQueryReturnListAsyn<IssuedGoodsLine>(query, "issuedInPeriod");
+        }
+        catch
+        {
+            IssuedInPeriodLines = new List<IssuedGoodsLine>();
+        }
+    }
+}

@@ -1,0 +1,37 @@
+﻿@page "/PurchaseOrder"
+@using GraphQLClient.DataAccess
+@using GraphQLClient.DataAccess.Model
+@using BlazorBootstrap
+
+<PageTitle>Заказ на пополнение</PageTitle>
+
+<h2>Заказ на товары, которых недостаточно</h2>
+
+<Grid TItem="PurchaseOrderLine" Data="Lines" Class="table table-hover table-bordered" AllowFiltering="true" AllowPaging="true" PageSize="10" AllowSorting="true" Responsive="true">
+    <GridColumns>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="ID" SortKeySelector="x => x.ProductId">@context.ProductId</GridColumn>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="Товар" SortKeySelector="x => x.ProductName">@context.ProductName</GridColumn>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="Текущий" SortKeySelector="x => x.CurrentQty">@context.CurrentQty</GridColumn>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="Мин." SortKeySelector="x => x.MinStock">@context.MinStock</GridColumn>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="Заказать" SortKeySelector="x => x.ToOrder">@context.ToOrder</GridColumn>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="Цена" SortKeySelector="x => x.UnitPrice">@context.UnitPrice</GridColumn>
+        <GridColumn TItem="PurchaseOrderLine" HeaderText="Оценка" SortKeySelector="x => x.EstimatedCost">@context.EstimatedCost</GridColumn>
+    </GridColumns>
+</Grid>
+
+@code {
+    private List<PurchaseOrderLine> Lines = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            string query = "query { purchaseOrder { productId productName currentQty minStock toOrder unitPrice estimatedCost } }";
+            Lines = await Query.ExceuteQueryReturnListAsyn<PurchaseOrderLine>(query, "purchaseOrder");
+        }
+        catch (Exception)
+        {
+            Lines = new List<PurchaseOrderLine>();
+        }
+    }
+}
